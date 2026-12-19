@@ -1,0 +1,49 @@
+name: Publish @scholarcal/mcp to npm
+
+# Runs only when started by hand from the Actions tab, so nothing is
+# published by a push or a merge.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Pack and check only, publish nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Smoke test the built server
+        run: |
+          set +e
+          out=$(node dist/mcp-server/src/index.js </dev/null 2>&1)
+          echo "$out"
+          echo "$out" | grep -q "SCHOLARCAL_API_KEY" || { echo "Built server did not start as expected"; exit 1; }
+
+      - name: Show what would be published
+        run: npm pack --dry-run
+
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
