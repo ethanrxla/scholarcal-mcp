@@ -1,0 +1,4 @@
+interface:
+  display_name: "ScholarCal"
+  short_description: "Plan, schedule, and manage a ScholarCal calendar"
+  default_prompt: "Use $scholarcal to inspect my context, propose sensible times, and safely schedule or update my calendar."

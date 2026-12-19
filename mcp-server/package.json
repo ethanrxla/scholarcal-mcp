@@ -1,0 +1,56 @@
+{
+  "name": "@scholarcal/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for ScholarCal: give your agent a calendar (plan, schedule, change and undo events).",
+  "mcpName": "com.scholarcal/scholarcal",
+  "license": "MIT",
+  "author": "Ethan Risden",
+  "homepage": "https://scholarcal.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ethanrxla/scholarcal-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ethanrxla/scholarcal-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "scholarcal",
+    "calendar",
+    "scheduling",
+    "agent"
+  ],
+  "type": "module",
+  "bin": {
+    "scholarcal-mcp": "dist/mcp-server/src/index.js"
+  },
+  "files": [
+    "dist/mcp-server/src/**/*.js",
+    "dist/packages/scholarcal-mcp-tools/src/**/*.js",
+    "README.md",
+    "LICENSE",
+    "server.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/mcp-server/src/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "tsx": "^4.19.2",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

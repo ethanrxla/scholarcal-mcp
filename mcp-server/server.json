@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.scholarcal/scholarcal",
+  "title": "ScholarCal",
+  "description": "Give your agent a calendar: plan, schedule, change and undo events in a ScholarCal account.",
+  "version": "0.1.0",
+  "websiteUrl": "https://scholarcal.com",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://scholarcal.com/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "A scoped ScholarCal API key (Settings > API Keys) with agent:read, plus agent:write to make changes.",
+          "isRequired": true,
+          "isSecret": true,
+          "value": "Bearer {api_key}",
+          "variables": {
+            "api_key": {
+              "description": "ScholarCal API key starting with sc-",
+              "isRequired": true,
+              "isSecret": true,
+              "placeholder": "sc-..."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
