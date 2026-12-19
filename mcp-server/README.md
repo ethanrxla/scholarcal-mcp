@@ -126,8 +126,9 @@ SCHOLARCAL_API_KEY=sc-... npm start
 ## MCP Registry
 
 `server.json` describes the hosted endpoint for the official MCP Registry
-(`com.scholarcal/scholarcal`); `mcpName` in `package.json` carries the same
-name.
+(`io.github.ethanrxla/scholarcal`); `mcpName` in `package.json` carries the same
+name. The listing is published by hand from the "Publish ScholarCal to the MCP
+Registry" workflow, which signs in through GitHub.
 
 ## License
 

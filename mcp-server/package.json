@@ -2,7 +2,7 @@
   "name": "@scholarcal/mcp",
   "version": "0.1.0",
   "description": "MCP server for ScholarCal: give your agent a calendar (plan, schedule, change and undo events).",
-  "mcpName": "com.scholarcal/scholarcal",
+  "mcpName": "io.github.ethanrxla/scholarcal",
   "license": "MIT",
   "author": "Ethan Risden",
   "homepage": "https://scholarcal.com",

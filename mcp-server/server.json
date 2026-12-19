@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "com.scholarcal/scholarcal",
+  "name": "io.github.ethanrxla/scholarcal",
   "title": "ScholarCal",
   "description": "Give your agent a calendar: plan, schedule, change and undo events in a ScholarCal account.",
   "version": "0.1.0",
