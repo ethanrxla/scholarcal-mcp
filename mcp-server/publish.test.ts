@@ -6,7 +6,7 @@ import { DEFAULT_API_BASE_URL, readStdioConfig } from './src/config'
 /**
  * MCP-003: @scholarcal/mcp is publish-ready (name, version, files, license,
  * README, mcpName) and mcp-server/server.json lists the hosted endpoint for the
- * official MCP Registry. Publishing itself is a manual owner step.
+ * official MCP Registry. Publishing runs from the manual publish-npm workflow.
  */
 
 const dir = join(process.cwd(), 'mcp-server')
@@ -53,10 +53,12 @@ describe('MCP-003 publish-ready MCP package and registry entry', () => {
     expect(server.packages).toBeUndefined()
   })
 
-  it('TC-MCP-003-03: the README leads with the hosted endpoint and says the package is not published yet', () => {
+  it('TC-MCP-003-03: the README leads with the hosted endpoint and says the package is published on npm', () => {
     const readme = read('README.md').replace(/\s+/g, ' ')
     expect(readme).toContain('https://scholarcal.com/api/mcp')
-    expect(readme).toContain('not published yet')
+    expect(readme).toContain('published on npm')
+    expect(readme).not.toContain('not published yet')
+    expect(readme).toContain('npx -y @scholarcal/mcp')
     expect(readme.indexOf('Remote (recommended)')).toBeLessThan(readme.indexOf('Local stdio'))
   })
 
