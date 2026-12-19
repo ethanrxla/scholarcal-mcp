@@ -6,8 +6,11 @@ calendars, undo assistant workflows and, on Pro, search the owner's meetings
 and notes. Every tool calls ScholarCal's public REST API
 ([OpenAPI](https://scholarcal.com/openapi.yaml)) with a scoped API key.
 
-> Status: this package is prepared for npm but **not published yet**. Until it
-> is, connect through the hosted endpoint below (nothing to install).
+[![npm](https://img.shields.io/npm/v/@scholarcal/mcp)](https://www.npmjs.com/package/@scholarcal/mcp)
+
+> Status: published on npm as `@scholarcal/mcp`. Run it with
+> `npx -y @scholarcal/mcp`, or connect through the hosted endpoint below
+> (nothing to install).
 
 ## Connecting an agent
 
@@ -96,7 +99,7 @@ An explicit `SCHOLARCAL_API_KEY` takes precedence over the file. In that mode
 when neither URL is set is `https://scholarcal.com`. Set
 `SCHOLARCAL_API_BASE_URL=http://localhost:3001` to develop against a local app.
 
-After the package is published, an MCP client config looks like:
+An MCP client config for the npm package looks like:
 
 ```json
 {
