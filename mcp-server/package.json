@@ -1,6 +1,6 @@
 {
   "name": "@scholarcal/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for ScholarCal: give your agent a calendar (plan, schedule, change and undo events).",
   "mcpName": "io.github.ethanrxla/scholarcal",
   "license": "MIT",
