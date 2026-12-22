@@ -60,8 +60,8 @@ The registry also includes the planning, calendar, workflow and email tools
 `undo_workflow`, `list_calendars`, `create_calendar`, `list_events`,
 `update_event`, `delete_event`, `schedule_email`, `cancel_scheduled_email`).
 
-- `list_devices` calls `GET /api/public/v1/devices` (the owner's machines, which are online, and what each can run).
-- `send_device_message` / `get_device_message` call `POST` / `GET /api/public/v1/devices/messages` (start the agent on another of the owner's machines and read its answer).
+- `list_devices` calls `GET /api/public/v1/devices` (the owner's machines, which are online, and what each can run). `runtime_models` gives discovered model IDs and any known configured defaults.
+- `send_device_message` / `get_device_message` call `POST` / `GET /api/public/v1/devices/messages`. Choose a runtime reported by `list_devices`. For Claude Code and Codex, omit `model` to use the configured default or supply it for this message only. For `openrouter`, supply the provider's model ID. For `ollama:<model>` and `local:<model>`, omit `model` to use the part after the first colon. If supplied, `model` must match. Local targets appear after a cached conformance check. Chat-only targets answer the current message even on a follow-up. A model ID has 1–128 ASCII characters, starting with a letter or digit, followed by letters, digits, dots, underscores, colons, slashes or hyphens. The receiving computer can configure OpenRouter and local API access in the companion’s **Settings → Models**.
 - `request_approval` / `get_approval` call `POST` / `GET /api/public/v1/approvals` (ask the owner for a one-tap yes before a step that needs it, and read the answer with the exact text it covers).
 - `get_usage` calls `GET /api/public/v1/usage` (plan, allowances, remaining, reset time).
 - `request_companion_recording` calls `POST /api/public/v1/companion/recording-requests`: asks the owner's ScholarCal companion to record; the owner must click Start, and the agent never receives the recording or transcript. `get_companion_recording_request` reads its status.
@@ -72,12 +72,19 @@ The registry also includes the planning, calendar, workflow and email tools
 - `search_knowledge` calls `GET /api/public/v1/search` (meetings, notes, events, email). Pro plan only.
 - `find_related` calls `GET /api/public/v1/related`. Pro plan only.
 - `ask_knowledge` calls `POST /api/public/v1/ask` (a cited, conversational answer about the owner's meetings). Pro plan only.
+- `request_meeting_with_contact` calls `POST /api/public/v1/meeting-requests` (meeting with another ScholarCal user; their agent gets the request).
 - `propose_meeting` calls `POST /api/public/v1/agents/negotiate`.
+
+For Claude Code and Codex messages, use `runtime_models` from `list_devices`
+when it is present. If the runtime refuses an explicit model, the job fails
+with its discovered alternatives. If it refuses the configured default, the
+companion can retry once within the original deadline. A successful retry
+names the model that answered and explains the first refusal.
 
 Both transports expose the same tools:
 
 - Read upcoming tasks and free time with `get_planning_context` and `list_availability`.
-- Schedule with `create_event`, `schedule_with_assistant`, and `propose_meeting`.
+- Schedule with `create_event`, `schedule_with_assistant`, and `propose_meeting`; ask a contact for a meeting with `request_meeting_with_contact`.
 - Inspect and reverse workflows with `get_workflow` and `undo_workflow`.
 - Manage scheduled email with `schedule_email` and `cancel_scheduled_email`.
 - Search meetings, notes, events and email with `search_knowledge` (`GET /api/public/v1/search`)

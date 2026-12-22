@@ -3,7 +3,7 @@
   "name": "io.github.ethanrxla/scholarcal",
   "title": "ScholarCal",
   "description": "Give your agent a calendar: plan, schedule, change and undo events in a ScholarCal account.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://scholarcal.com",
   "remotes": [
     {

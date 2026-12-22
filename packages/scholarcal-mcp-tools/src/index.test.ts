@@ -126,6 +126,37 @@ describe('ScholarCal MCP calendar + event management tools', () => {
     })
   })
 
+  it('TC-MCP-004-01: request_meeting_with_contact posts to the A2A meeting-request route', async () => {
+    const toolClient = ok()
+    const client = await connectedClient(toolClient)
+    await client.callTool({
+      name: 'request_meeting_with_contact',
+      arguments: {
+        contact: 'Fran',
+        title: 'Founder review',
+        duration_minutes: 60,
+        preferred_dates: ['2026-12-29'],
+        exact_time: '10:00',
+        idempotency_key: '7c1a3b9e-2f4d-4e8a-9b6c-1d2e3f4a5b6c',
+      },
+    })
+    const [path, init] = toolClient.mock.calls[0]
+    expect(path).toBe('/api/public/v1/meeting-requests')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toMatchObject({ contact: 'Fran', duration_minutes: 60, exact_time: '10:00' })
+  })
+
+  it('TC-MCP-004-02: create_event tells agents it notifies nobody and points meetings with people to request_meeting_with_contact', async () => {
+    const client = await connectedClient(ok())
+    const tools = (await client.listTools()).tools
+    const createEvent = tools.find(t => t.name === 'create_event')
+    const request = tools.find(t => t.name === 'request_meeting_with_contact')
+    expect(createEvent?.description).toMatch(/notifies nobody/)
+    expect(createEvent?.description).toMatch(/request_meeting_with_contact/)
+    expect(request?.description).toMatch(/not create_event/)
+    expect(request?.description).toMatch(/Never sends email/)
+  })
+
   it('get_planning_context forwards a day_start/day_end window', async () => {
     const toolClient = ok()
     const client = await connectedClient(toolClient)
@@ -329,12 +360,16 @@ describe('ScholarCal MCP companion recording requests (CMP-REC-005)', () => {
 
 describe('ScholarCal MCP verified machines (DEV-022, DEV-024)', () => {
   it('TC-DEV-024-MCP-01: list_devices is a read-only tool mapped to GET /api/public/v1/devices', async () => {
-    const toolClient = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{"devices":[]}' }] })
+    const devices = [{ name: 'Legion', runtimes: ['codex'], runtime_models: [
+      { runtime: 'codex', models: ['available'], default_model: 'retired', default_available: false },
+    ] }]
+    const toolClient = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: JSON.stringify({ devices }) }] })
     const client = await connectedClient(toolClient)
     const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'list_devices')
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
-    expect(tool?.description).toMatch(/online/)
-    await client.callTool({ name: 'list_devices', arguments: {} })
+    expect(tool?.description).toMatch(/runtime_models/)
+    const result = await client.callTool({ name: 'list_devices', arguments: {} })
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ devices }) }])
     expect(toolClient).toHaveBeenCalledWith('/api/public/v1/devices', { method: 'GET' })
   })
 
@@ -358,13 +393,30 @@ describe('ScholarCal MCP machine messages (DEV-030)', () => {
     const send = tools.find((tool) => tool.name === 'send_device_message')
     expect(send?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(send?.description).toMatch(/no confirmation/)
+    expect(send?.inputSchema.properties?.model).toMatchObject({ description: expect.stringContaining('defaults to the model in the runtime ID') })
+    const invalid = await client.callTool({ name: 'send_device_message', arguments: { to: 'legion', message: 'Hi', model: 'bad model' } })
+    expect(invalid.isError).toBe(true)
+    expect(toolClient).not.toHaveBeenCalled()
     expect(tools.find((tool) => tool.name === 'get_device_message')?.annotations?.readOnlyHint).toBe(true)
-    await client.callTool({ name: 'send_device_message', arguments: { to: 'legion', message: 'Run the tests', runtime: 'codex' } })
+    await client.callTool({ name: 'send_device_message', arguments: { to: 'legion', message: 'Run the tests', runtime: 'codex', model: 'gpt-6.2' } })
     await client.callTool({ name: 'get_device_message', arguments: { id: '11111111-1111-4111-8111-000000000001' } })
     expect(toolClient.mock.calls).toEqual([
-      ['/api/public/v1/devices/messages', { method: 'POST', body: JSON.stringify({ to: 'legion', message: 'Run the tests', runtime: 'codex' }) }],
+      ['/api/public/v1/devices/messages', { method: 'POST', body: JSON.stringify({ to: 'legion', message: 'Run the tests', runtime: 'codex', model: 'gpt-6.2' }) }],
       ['/api/public/v1/devices/messages?id=11111111-1111-4111-8111-000000000001', { method: 'GET' }],
     ])
+  })
+
+  it.each([
+    ['openrouter', 'provider/model:free'],
+    ['ollama:qwen3:8b', undefined],
+    ['local:owner/model', 'owner/model'],
+  ])('TC-DEV-047-MCP-01: sends %s with its optional model to the public API', async (runtime, model) => {
+    const toolClient = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{}' }] })
+    const client = await connectedClient(toolClient)
+    const args = { to: 'legion', message: 'Summarize this paragraph.', runtime, model }
+    const result = await client.callTool({ name: 'send_device_message', arguments: args })
+    expect(result.isError).not.toBe(true)
+    expect(toolClient).toHaveBeenCalledWith('/api/public/v1/devices/messages', { method: 'POST', body: JSON.stringify(args) })
   })
 
   it('TC-DEV-032-MCP-01: request_approval and get_approval map to /api/public/v1/approvals', async () => {
@@ -384,6 +436,37 @@ describe('ScholarCal MCP machine messages (DEV-030)', () => {
       ['/api/public/v1/approvals?id=11111111-1111-4111-8111-000000000001', { method: 'GET' }],
     ])
   })
+})
+
+it('TC-TCT-011-MCP maps only draft, list, get and report to owner-scoped public routes', async () => {
+  const http = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{}' }] })
+  const client = await connectedClient(http)
+  const id = '11111111-1111-4111-8111-111111111111'
+  const input = { contract_request_id: id, recipient_user_id: id,
+    terms: { task: 'Review', deliverable: 'Notes', return_method: 'report_text' }, device_signature: 'proof' }
+  await client.callTool({ name: 'send_contract', arguments: input })
+  expect(JSON.parse(http.mock.calls[0][1].body)).toEqual(input)
+  await client.callTool({ name: 'list_contracts', arguments: { role: 'received' } })
+  await client.callTool({ name: 'get_contract', arguments: { id } })
+  await client.callTool({ name: 'report_contract', arguments: { id, contract_request_id: id, revision: 1, kind: 'question', body: 'Which file?' } })
+  const base = '/api/public/v1/contracts'
+  expect(http.mock.calls.map(([path, init]) => [path, init.method])).toEqual([
+    [base, 'POST'], [base + '?role=received', 'GET'], [base + '/' + id, 'GET'], [base + '/' + id + '/report', 'POST'],
+  ])
+  expect((await client.listTools()).tools.filter(t => t.name.endsWith('_contract')).map(t => t.name).sort())
+    .toEqual(['get_contract', 'report_contract', 'send_contract'])
+})
+
+it('TCT-014 passes the signed claim query and only permitted proof headers',async()=>{
+ const http=vi.fn().mockResolvedValue({content:[]})
+ const client=await connectedClient(http)
+ const id='11111111-1111-4111-8111-111111111111'
+ const proof={'X-Claw-Timestamp':'123','X-Claw-Nonce':'abc','X-Claw-Body-Sha256':'a'.repeat(43),'X-Claw-Proof':'b'.repeat(86)}
+ const args={id,revision:1,contract_request_id:id,claim:true,device_proof:proof}
+ await client.callTool({name:'get_contract',arguments:args})
+ expect(http).toHaveBeenCalledWith('/api/public/v1/contracts/'+id+'?claim=true&revision=1&contract_request_id='+id,expect.objectContaining({headers:proof}))
+ await client.callTool({name:'get_contract',arguments:{...args,device_proof:{...proof,Authorization:'invalid'}}})
+ expect(http).toHaveBeenCalledTimes(1)
 })
 
 describe('HWD-009 board tools', () => {
@@ -443,4 +526,65 @@ it('TC-STD-010-MCP-01: send_flashcards passes cards and the bubble request to th
   expect(toolClient).toHaveBeenCalledWith('/api/public/v1/companion/flashcard-decks', {
     method: 'POST', body: JSON.stringify(input),
   })
+})
+
+describe('TKT-002 support queue transport', () => {
+  const ref = 'SC-ABC123'
+  it.each([
+    ['list_support_tickets', { kind: 'account', offset: 25 }],
+    ['get_support_ticket', { ref }],
+    ['reply_support_ticket', { ref, body: 'Which calendar?' }],
+    ['update_support_ticket', { ref, priority: 'high', assignee: 'sync' }],
+    ['link_ticket_to_pr', { ref, github_url: 'https://github.com/org/repo/pull/5' }],
+    ['close_support_ticket', { ref }],
+  ] as const)('routes %s without accepting caller authority', async (name, args) => {
+    const api = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{}' }] })
+    const client = await connectedClient(api)
+    await client.callTool({ name, arguments: { ...args, action: 'override', user_id: 'other' } })
+    expect(api).toHaveBeenCalledWith('/api/public/v1/support', {
+      method: 'POST',
+      body: JSON.stringify({ ...args, action: name }),
+    })
+  })
+})
+
+describe('MKT-003 public product and live agent tools', () => {
+  const id = '6fd20825-b3a1-462e-be07-2904d6355e92'
+  it.each([
+    ['search_scholarcal_product', { query: 'Compare plans' }],
+    ['list_live_escalations', {}],
+    ['claim_live_escalation', { id }],
+    ['post_live_message', { id, lease: id, text: 'Review your plan [M1].', query: 'Compare plans' }],
+    ['release_live_escalation', { id, lease: id, solved: false }],
+  ] as const)('routes %s without client-supplied privilege', async (name, args) => {
+    const api = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{}' }] })
+    const client = await connectedClient(api)
+    await client.callTool({ name, arguments: { ...args, action: 'override', holder: 'spoof' } })
+    expect(api).toHaveBeenCalledWith('/api/public/v1/live', {
+      method: 'POST',
+      body: JSON.stringify({ ...args, action: name }),
+    })
+  })
+})
+
+it('uploads multipart without forwarding the API key to a file URL and confirms separately', async () => {
+  const send = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{}' }] })
+  const client = await connectedClient(send)
+  await client.callTool({ name: 'import_schedule_file', arguments: { filename: 'schedule.pdf', base64: 'JVBERi0=' } })
+  expect(send.mock.calls[0][1].body.get('file').name).toBe('schedule.pdf')
+  const id = 'aaaacccc-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  await client.callTool({ name: 'confirm_schedule_import', arguments: { id, confirmed: true } })
+  expect(send.mock.calls[1][0]).toBe('/api/public/v1/schedule-imports/' + id + '/confirm')
+  const blocked = await client.callTool({ name: 'import_schedule_file', arguments: { url: 'https://127.0.0.1/private.pdf' } })
+  expect(blocked.isError).toBe(true)
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
+it('IOS-024 list_agent_notes reads only the requested page', async () => {
+  const http = vi.fn().mockResolvedValue({ content: [{ type: 'text', text: '{"notes":[]}' }] })
+  const client = await connectedClient(http)
+  const tool = (await client.listTools()).tools.find(t => t.name === 'list_agent_notes')
+  expect(tool?.annotations?.readOnlyHint).toBe(true)
+  await client.callTool({ name: 'list_agent_notes', arguments: { offset: 25 } })
+  expect(http).toHaveBeenCalledWith('/api/public/v1/agent-notes?offset=25', { method: 'GET' })
 })
